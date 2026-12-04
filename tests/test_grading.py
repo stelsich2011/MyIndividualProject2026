@@ -1,4 +1,5 @@
 from copy import deepcopy
+import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
@@ -143,3 +144,46 @@ class RealKeyTests(unittest.TestCase):
         wrong = grade_page(page, key)
         self.assertEqual(wrong['total'], expected - tasks['3']['points'])
         self.assertEqual(wrong['tasks'][2]['status'], 'Неверно')
+
+    def test_complete_key_grades_each_variant_independently(self):
+        path = Path(__file__).resolve().parents[1] / 'keys_var4.json'
+        if not path.is_file():
+            self.skipTest('keys_var4.json отсутствует')
+        key = load_key(path)
+        self.assertEqual(sorted(key['variants']), ['1', '2', '3', '4'])
+        for variant, tasks in key['variants'].items():
+            page = complete_data()['pages'][0]
+            page['variant'] = variant
+            fields = {field['name']: field for field in page['fields']}
+            for number, task in tasks.items():
+                fields[f'answer_{int(number):02}']['corrected_text'] = task['accepted'][0]
+            result = grade_page(page, key)
+            expected = sum(task['points'] for task in tasks.values())
+            self.assertEqual(result['variant'], variant)
+            self.assertEqual(result['total'], expected)
+            self.assertEqual(result['maximum'], expected)
+
+
+class KeyEvaluationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = Path(__file__).resolve().parents[1] / 'scripts' / 'training' / 'evaluate_key_grading.py'
+        spec = importlib.util.spec_from_file_location('evaluate_key_grading', path)
+        cls.evaluation = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.evaluation)
+
+    def test_annotated_replacement_overrides_main_answer(self):
+        replacements = self.evaluation.parse_replacements('4=11\n5=22112')
+        self.assertEqual(replacements, {'4': '11', '5': '22112'})
+        task = {'accepted': ['22112'], 'points': 1,
+                'format': {'type': 'letters_or_digits'}}
+        label = replacements.get('5', '5')
+        self.assertTrue(self.evaluation.matches_key(label, task))
+
+    def test_letter_lookalikes_normalise_but_digit_answers_do_not(self):
+        alphabet = {'accepted': ['СЫРОК'], 'points': 1,
+                    'format': {'type': 'letters_or_digits'}}
+        digits = {'accepted': ['2764351'], 'points': 1,
+                  'format': {'type': 'letters_or_digits'}}
+        self.assertTrue(self.evaluation.matches_key('CЫPOK', alphabet))
+        self.assertTrue(self.evaluation.matches_key('2764351', digits))
