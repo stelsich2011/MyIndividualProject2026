@@ -1,0 +1,10 @@
+{
+  "model_id": "handwriting_ctc_v1",
+  "sha256": "5e1dcf4de3248850c0983d66c7e121bc78f24f398e21b140bbf7ce90bbeff9df",
+  "baseline_sha256": "90f761b4bfcce0c8c561c0cb5c887b0971d3ec01c32164bdf7374a35b0982711",
+  "evaluated_candidate_sha256": "61e91e4426cd3c926bee625969324b9d8a56238141c5330f4129b6300b8f6e08",
+  "comparison": "data\\processed\\neural_pipeline_20261201\\comparison.json",
+  "backup": "data\\processed\\model_backups\\neural_20261201",
+  "dataset_sha256": "64007a0cc8f12def4a19358c13881e753dba81d09b74407735b40e949488fbdb",
+  "metadata_only_change_verified": true
+}

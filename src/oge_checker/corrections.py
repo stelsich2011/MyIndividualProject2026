@@ -25,7 +25,11 @@ def apply_corrections(recognition, corrections):
             correction = indexed.get(field['id'])
             if correction is None:
                 continue
+            field.setdefault('correction_history', []).append(dict(before=field.get('corrected_text'),
+                after=correction['corrected_text'], reviewed=correction['reviewed'], source='import'))
             field['reviewed'] = correction['reviewed']
             field['corrected_text'] = correction['corrected_text']
             field['status'] = 'human_reviewed' if correction['reviewed'] else 'needs_review'
+            if correction['reviewed']:
+                field.pop('transcription_requires_review', None)
     return result

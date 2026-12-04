@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import json
 import re
 import cv2
 import numpy as np
@@ -142,6 +143,8 @@ def combine_numeric(base, numeric, agreements, distances, agreement=.4, distance
 class NumericOCR:
     def __init__(self, model_dir=None):
         self.root = Path(model_dir) if model_dir else Path(__file__).with_name('models')
+        metadata_path = self.root / 'numeric_model.json'
+        self.model_id = json.loads(metadata_path.read_text(encoding='utf-8')).get('model_id', 'custom_numeric') if metadata_path.is_file() else 'custom_numeric'
 
 
         storage = cv2.FileStorage((self.root/'digits_svm.xml').read_text(encoding='utf-8'),

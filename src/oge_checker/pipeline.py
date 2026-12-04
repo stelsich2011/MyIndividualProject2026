@@ -9,7 +9,7 @@ import pymupdf
 
 from .template import WIDTH, HEIGHT, MARKERS, fields
 from .image_io import write_image
-from .grid import refine_boxes, refine_recovered_boxes
+from .grid import refine_boxes, refine_recovered_boxes, personal_grid_crops
 
 
 def detect_markers(image):
@@ -121,12 +121,18 @@ def prepare(pdf_path: Path, output: Path, page_numbers, dpi=300):
                               aligned=f"{folder.name}/aligned.png", preview=f"{folder.name}/preview.jpg")
                 refiner=refine_boxes if alignment['method']=='four_markers' else refine_recovered_boxes
                 refined, record['field_alignment'] = refiner(aligned, fields())
+                personal = personal_grid_crops(aligned)
                 for name, box in refined.items():
                     x1, y1, x2, y2 = box
                     crop_path = folder / f"{name}.png"
                     save_image(crop_path, aligned[y1:y2, x1:x2])
                     record["fields"][name] = {"box": box, "image": crop_path.relative_to(output).as_posix(),
                                               "raw_text": None, "value": None, "status": "not_recognized"}
+                    if name in personal:
+                        alternate = folder / f'{name}_grid.png'
+                        save_image(alternate, personal[name]['image'])
+                        record['fields'][name].update(alternate_image=alternate.relative_to(output).as_posix(),
+                                                     alternate_quadrilateral=personal[name]['quadrilateral'])
                     cv2.rectangle(preview, (x1, y1), (x2, y2), (0, 0, 220), 2)
                     cv2.putText(preview, name, (x1, y1 - 4), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 0, 220), 1)
                 save_image(folder / "preview.jpg", preview)

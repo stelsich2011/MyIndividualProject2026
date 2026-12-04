@@ -57,7 +57,7 @@ PyInstaller и создаёт `dist/installer/OGEChecker-Setup.exe`.
 .venv/Scripts/python.exe scripts/export_repository.py
 ```
 
-Полученный ZIP `dist/source/oge-checker-0.8.0b0-source.zip` содержит только
+Полученный ZIP `dist/source/oge-checker-0.9.1b0-source.zip` содержит только
 исходники, тесты, документацию, примеры ключей и модели. Датасеты, окружение,
 установщики и каталог `.git` не включаются. Установщик можно прикрепить
 отдельным файлом к GitHub Release.

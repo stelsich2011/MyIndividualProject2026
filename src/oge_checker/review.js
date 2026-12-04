@@ -11,8 +11,28 @@ for (const field of fields) {
   if (field.adjustments?.length) {
     row.querySelector('.ocr').textContent += `\nКандидат после проверки запятой: ${field.candidate}`;
   }
+  if (field.transcription_requires_review) {
+    row.querySelector('.ocr').textContent += `\nСвободное чтение: ${field.transcription}\nТребуется ручное подтверждение по скану`;
+  }
+  if (field.transcription_alternatives?.length) {
+    row.querySelector('.ocr').textContent += '\nАльтернативы: ' + [...new Set(field.transcription_alternatives.map(item => item.text))].join(' / ');
+  }
   row.querySelector('.value').value = field.corrected_text ?? field.candidate;
   row.querySelector('.value').addEventListener('input', () => {
+    field.edited = true;
+    row.querySelector('.review-confirm').checked = true;
+    progress();
+  });
+  row.querySelector('.review-confirm').checked = !!field.reviewed;
+  row.querySelector('.review-confirm').addEventListener('change', () => { field.edited = true; });
+  row.querySelector('.use-ocr').addEventListener('click', () => {
+    row.querySelector('.value').value = field.transcription ?? field.candidate;
+    row.querySelector('.review-confirm').checked = true;
+    field.edited = true;
+    progress();
+  });
+  row.querySelector('.reject-ocr').addEventListener('click', () => {
+    row.querySelector('.review-confirm').checked = false;
     field.edited = true;
     progress();
   });
@@ -24,7 +44,7 @@ document.getElementById('download').addEventListener('click', () => {
     fields: fields.filter(field => field.edited || field.corrected_text != null).map(field => ({
       id: field.id, raw_text: field.raw_text, candidate: field.candidate,
       corrected_text: rows.get(field.id).querySelector('.value').value,
-      reviewed: false
+      reviewed: rows.get(field.id).querySelector('.review-confirm').checked
     }))
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
@@ -47,6 +67,7 @@ document.getElementById('import').addEventListener('change', async event => {
     }
     for (const field of saved.fields) {
       rows.get(field.id).querySelector('.value').value = field.corrected_text;
+      rows.get(field.id).querySelector('.review-confirm').checked = field.reviewed;
       fields.find(item => item.id === field.id).edited = true;
     }
     progress();

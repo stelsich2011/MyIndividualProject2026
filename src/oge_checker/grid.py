@@ -19,6 +19,35 @@ def grid_rows(gray, area, expected):
     return [(round(a-9), round(b+9)) for a,b in pairs]
 
 
+def personal_grid_crops(image):
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+    if gray.shape[0] < 1000 or gray.shape[1] < 1900:
+        return {}
+    left = grid_rows(gray, (1000, 740, 1300, 955), 3)
+    right = grid_rows(gray, (1500, 740, 1800, 955), 3)
+    if len(left) != 3 or len(right) != 3:
+        return {}
+    result = {}
+    for name, first, last in zip(('surname', 'first_name', 'patronymic'), left, right):
+        top_slope, bottom_slope = (last[0]-first[0])/500, (last[1]-first[1])/500
+        if max(abs(top_slope), abs(bottom_slope)) > .04 or abs(top_slope-bottom_slope) > .012:
+            return {}
+        x1, _, x2, _ = fields()[name]
+        top_left = first[0] + top_slope*(x1-1150)
+        top_right = first[0] + top_slope*(x2-1150)
+        bottom_left = first[1] + bottom_slope*(x1-1150)
+        bottom_right = first[1] + bottom_slope*(x2-1150)
+        height = round((bottom_left-top_left+bottom_right-top_right)/2)
+        if not 40 <= height <= 90 or min(top_left, top_right) < 0 or max(bottom_left, bottom_right) >= gray.shape[0]:
+            return {}
+        source = np.float32([[x1, top_left], [x2-1, top_right], [x1, bottom_left], [x2-1, bottom_right]])
+        target = np.float32([[0, 0], [x2-x1-1, 0], [0, height-1], [x2-x1-1, height-1]])
+        transform = cv2.getPerspectiveTransform(source, target)
+        crop = cv2.warpPerspective(image, transform, (x2-x1, height), borderValue=255 if image.ndim == 2 else (255,255,255))
+        result[name] = dict(image=crop, quadrilateral=source.tolist())
+    return result
+
+
 def refine_boxes(image, boxes):
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
     regions = [('left', (650,1080,960,2290), 17, [f'answer_{n:02}' for n in range(1,18)]),

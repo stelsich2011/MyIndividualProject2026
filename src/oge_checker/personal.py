@@ -32,6 +32,23 @@ FIRST_NAMES = frozenset('''
 CONFUSIONS = {frozenset(pair) for pair in ('УИ', 'НП', 'NП', 'ЛП', '4Ч', '0О', '3З')}
 
 
+def retry_name_grid(image, read, preprocess):
+    cleaned, empty = preprocess(image)
+    if empty:
+        return '', None
+    readings = []
+    for crop in (cleaned, cv2.resize(cleaned, None, fx=.7, fy=1, interpolation=cv2.INTER_LINEAR),
+                 cv2.erode(cleaned, cv2.getStructuringElement(cv2.MORPH_RECT, (2, 2)))):
+        raw, confidence = read(crop)
+        value = ''.join(raw.split())
+        if confidence is None or confidence < .90 or not re.fullmatch(r'[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*', value):
+            return '', None
+        readings.append((value, confidence))
+    if len({value for value, _ in readings}) == 1:
+        return readings[0][0], min(confidence for _, confidence in readings)
+    return '', None
+
+
 def russian(text):
     return ''.join(text.split()).upper().translate(HOMOGLYPHS)
 

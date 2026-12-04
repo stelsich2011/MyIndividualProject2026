@@ -8,12 +8,13 @@ from unittest.mock import patch
 import numpy as np
 from openpyxl import load_workbook
 
-from oge_checker.answer_formats import constrained_read, format_error
+from oge_checker.answer_formats import constrained_read, format_error, field_format
 from oge_checker.grading import grade_page, task_points, validate_key
 from oge_checker.keys import key_from_rows
 from oge_checker.session import Session
 from oge_checker.image_io import write_image
 from oge_checker.recognize import recognize
+from oge_checker.answers import field_value
 from oge_checker.subjects import catalog, school_grade, subject
 from test_grading import complete_data
 
@@ -24,10 +25,76 @@ def subject_key(identifier='math', count=None):
     if count:
         tasks = tasks[:count]
     return dict(schema_version=1, demo=False, subject=identifier, default_variant='1', variants={
-        '1': {n: dict(t, accepted=['7']) for n, t in tasks}})
+        '1': {n: dict(t, accepted=['СЛОВО' if t['format']['type'] in ('letters', 'cyrillic') else '7']) for n, t in tasks}})
 
 
 class SubjectTests(unittest.TestCase):
+    def test_wrong_format_ocr_is_unresolved_and_manual_correction_recovers_score(self):
+        key = subject_key(count=1)
+        key['variants']['1']['1']['format'] = dict(type='digits')
+        page = complete_data()['pages'][0]
+        field = page['fields'][0]
+        field.update(candidate='ABC', corrected_text=None, status='recognized')
+        score = grade_page(page, key)
+        self.assertIsNone(score['total'])
+        self.assertIsNone(score['tasks'][0]['points'])
+        self.assertIn('OCR не принят', '; '.join(score['tasks'][0]['warnings']))
+        field.update(status='format_error', format_spec=dict(type='digits'))
+        self.assertIsNone(field_value(field))
+        self.assertEqual(field['candidate'], 'ABC')
+        field['corrected_text'] = '7'
+        self.assertEqual(grade_page(page, key)['total'], 1)
+        field['corrected_text'] = None
+        field.update(status='recognized', candidate='7')
+        page['automatic_replacements'] = {'1': dict(text='ABC', confidence=.99)}
+        self.assertIsNone(grade_page(page, key)['total'])
+    def test_builtin_formats_work_without_cell_configuration(self):
+        self.assertEqual(field_format('answer_07')['type'], 'digits')
+        self.assertEqual(field_format('answer_11')['type'], 'digits')
+        self.assertEqual(field_format('answer_08')['type'], 'decimal')
+        self.assertEqual(field_format('answer_08', dict(subject='russian'))['type'], 'cyrillic')
+        self.assertEqual(field_format('answer_02', dict(subject='informatics'))['type'], 'letters')
+        for name in ('surname', 'first_name', 'patronymic'):
+            spec = field_format(name)
+            self.assertFalse(format_error('СЕМЁНОВА-ПЕТРОВА', spec))
+            self.assertTrue(format_error('ИВАН0В', spec))
+            self.assertTrue(format_error('IVANOV', spec))
+        key = dict(default_variant='1', variants={'1': {'7': dict(format=dict(type='mixed', manual=True))}})
+        self.assertEqual(field_format('answer_07', key)['type'], 'mixed')
+
+    def test_fio_ocr_retries_with_fixed_cyrillic_format_and_keeps_original(self):
+        image = np.full((40, 100, 3), 255, np.uint8)
+        class Engine:
+            def __init__(self):
+                self.values = iter(['ИВАН0В', 'ИВАНОВ', 'ИВАНОВ', 'ИВАНОВ'])
+            def read(self, image):
+                return next(self.values), .8
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            write_image(folder / 'scan.png', image)
+            manifest = dict(template='oge_math_form1_v1', pages=[dict(page=1, status='prepared', original='scan.png',
+                fields=dict(replacements=dict(image='scan.png'), surname=dict(image='scan.png')))])
+            (folder / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+            with patch('oge_checker.recognize.preprocess', return_value=(image, False)), \
+                    patch('oge_checker.recognize.recognize_replacements', return_value=({}, [], [])):
+                result = recognize(folder, folder / 'out', engine=Engine())
+            field = result['pages'][0]['fields'][0]
+            self.assertEqual(field['raw_text'], 'ИВАН0В')
+            self.assertEqual(field['candidate'], 'ИВАНОВ')
+            self.assertIsNone(field['corrected_text'])
+    def test_cell_type_alphabets_numbers_and_leading_zeroes(self):
+        examples = {
+            'digits': ('007', '-7'), 'integer': ('-12', '1,2'), 'decimal': ('-0,5', '1/2'),
+            'cyrillic': ('ЁЛКА', 'ABC'), 'latin': ('NaCl', 'АБВ'), 'letters': ('АBc', 'А1'),
+            'cyrillic_digits': ('А12', 'A12'), 'latin_digits': ('H2O', 'Н2О'), 'mixed': ('1/2', None),
+        }
+        for kind, (valid, invalid) in examples.items():
+            self.assertFalse(format_error(valid, dict(type=kind)))
+            if invalid:
+                self.assertTrue(format_error(invalid, dict(type=kind)))
+        image = np.full((40, 100), 255, np.uint8)
+        self.assertEqual(constrained_read('A12', image, dict(type='cyrillic_digits'), lambda _: ('A12', .9)), 'А12')
+
     def test_registry_profiles_and_formats(self):
         for identifier in catalog()['subjects']:
             profile = subject(identifier)
@@ -144,6 +211,7 @@ class SubjectTests(unittest.TestCase):
         third = dict(page=3, status='needs_review', fields=[], error='Нет меток')
         data['pages'] += [second, third]
         key = subject_key('informatics', 2)
+        key['variants']['1']['2'].update(accepted=['7'], format=dict(type='digits'))
         key['variants']['1']['1'].update(points=2, scoring='positional', accepted=['78'])
         first['fields'][1]['corrected_text'] = '79'
         key['variants']['2'] = {'1': dict(accepted=['7'], points=2)}

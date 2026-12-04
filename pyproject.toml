@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "oge-checker"
-version = "0.8.0b0"
+version = "0.9.1b0"
 description = "Desktop-приложение для распознавания и проверки бланков ОГЭ"
 readme = "README.md"
 requires-python = ">=3.10"

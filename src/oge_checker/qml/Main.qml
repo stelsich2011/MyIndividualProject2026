@@ -5,10 +5,10 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: window
     objectName: "mainWindow"
-    width: 1320; height: 900
+    width: 1400; height: 950
     minimumWidth: 1000; minimumHeight: 700
     visible: true
-    title: "ОГЭ · Проверка работ · Beta-0.8.0" + (backend.state.dirty ? " *" : "")
+    title: "ОГЭ · Проверка работ · Beta-0.9.1" + (backend.state.dirty ? " *" : "")
     color: window.backgroundColor
     font.family: "Segoe UI"
     font.pixelSize: 14
@@ -39,6 +39,8 @@ ApplicationWindow {
     readonly property color disabledColor: backend.darkTheme ? "#302b38" : "#e7e1ec"
     readonly property color warningColor: backend.darkTheme ? "#342a32" : "#fff1d7"
     readonly property color warningTextColor: backend.darkTheme ? "#f0c895" : "#825715"
+    readonly property color errorColor: backend.darkTheme ? "#ff98ab" : "#b4233d"
+    readonly property color errorBackgroundColor: backend.darkTheme ? "#3b2029" : "#fff0f2"
     property int section: 0
     onClosing: function(close) { close.accepted = backend.canLeave() }
 
@@ -50,11 +52,12 @@ ApplicationWindow {
     }
 
     component Input: TextField {
+        property bool invalid: false
         color: window.textColor
         placeholderTextColor: window.mutedColor
         selectionColor: window.accentColor
         padding: 10
-        background: Rectangle { color: window.inputColor; radius: 4; border.color: parent.activeFocus ? window.accentHoverColor : window.borderColor }
+        background: Rectangle { color: parent.invalid ? window.errorBackgroundColor : window.inputColor; radius: 4; border.color: parent.invalid ? window.errorColor : parent.activeFocus ? window.accentHoverColor : window.borderColor; border.width: parent.invalid ? 2 : 1 }
     }
     component NavTab: TabButton {
         padding: 12
@@ -63,6 +66,58 @@ ApplicationWindow {
             color: parent.checked ? window.selectionColor : window.surfaceColor
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: parent.parent.checked ? window.accentHoverColor : window.borderColor }
         }
+    }
+
+    component LibraryList: ListView {
+        id: artifactList
+        property string artifactKind
+        clip: true; spacing: 5
+        ScrollBar.vertical: ScrollBar {}
+        delegate: ItemDelegate {
+            id: artifact
+            required property string nodeName
+            required property string nodePath
+            required property string nodeKind
+            required property string nodeDetails
+            readonly property bool selected: nodePath === (nodeKind === "key" ? backend.activeKeyPath : backend.activeResultPath)
+            width: ListView.view.width; height: 76
+            background: Rectangle { radius: 5; color: artifact.selected ? window.selectionColor : artifact.hovered ? window.inputColor : "transparent" }
+            contentItem: RowLayout {
+                spacing: 8
+                Rectangle {
+                    Layout.preferredWidth: 24; Layout.preferredHeight: 26; radius: 4
+                    color: artifact.nodeKind === "key" ? window.accentColor : window.selectionColor
+                    Label { anchors.centerIn: parent; text: artifact.selected ? "✓" : artifact.nodeKind === "key" ? "К" : "Р"; color: artifact.nodeKind === "key" ? "white" : window.textColor }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 4
+                    Label { text: artifact.nodeName; Layout.fillWidth: true; elide: Text.ElideRight; font.bold: artifact.selected; color: artifact.selected ? window.accentTextColor : window.textColor }
+                    Label { text: artifact.nodeDetails; Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 11; color: window.mutedColor }
+                }
+                ActionButton {
+                    objectName: artifact.nodeKind === "key" ? "deleteKeyButton" : "deleteResultButton"
+                    text: "×"; padding: 6; implicitWidth: 28; implicitHeight: 30
+                    ToolTip.visible: hovered; ToolTip.text: artifact.nodeKind === "key" ? "Удалить ключ" : "Удалить результат"
+                    onClicked: artifact.nodeKind === "key" ? backend.deleteKey(artifact.nodePath) : backend.deleteResult(artifact.nodePath)
+                }
+            }
+            onClicked: backend.openArtifact(nodePath, nodeKind)
+            ToolTip.visible: hovered
+            ToolTip.text: nodeName + "\n" + nodeDetails + (nodeKind === "key" ? "\nНажмите, чтобы сделать ключ активным" : "\nНажмите, чтобы открыть таблицу результатов")
+        }
+        Label {
+            anchors.centerIn: parent; width: parent.width - 20; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+            visible: artifactList.count === 0
+            text: artifactList.artifactKind === "key" ? "Создайте или загрузите ключ ответов" : "Здесь появятся сохранённые результаты проверок"
+            color: window.mutedColor
+        }
+    }
+
+    component PaneHandle: Rectangle {
+        property bool vertical: false
+        implicitWidth: 10; implicitHeight: 10
+        color: SplitHandle.pressed ? window.accentColor : SplitHandle.hovered ? window.selectionColor : window.backgroundColor
+        Rectangle { anchors.centerIn: parent; width: parent.vertical ? 40 : 3; height: parent.vertical ? 3 : 40; radius: 2; color: parent.SplitHandle.hovered || parent.SplitHandle.pressed ? window.accentHoverColor : window.borderColor }
     }
 
     header: ToolBar {
@@ -90,6 +145,12 @@ ApplicationWindow {
                 ActionButton { objectName: "themeToggle"; text: backend.darkTheme ? "Светлая тема" : "Тёмная тема"; onClicked: backend.setDarkTheme(!backend.darkTheme) }
                 ActionButton { text: "Импорт правок"; enabled: backend.state.hasProject && !backend.busy; onClicked: backend.importFile("corrections") }
             }
+            RowLayout {
+                Layout.leftMargin: 18; Layout.rightMargin: 18; Layout.bottomMargin: 8
+                Label { text: "Ключ для сканирования: " + (backend.state.activeKeyName || "не выбран"); color: window.accentTextColor; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                Label { text: "Вариант"; color: window.mutedColor }
+                ComboBox { objectName: "activeVariantSelector"; model: backend.state.activeVariants || []; currentIndex: model.indexOf(backend.activeVariant); enabled: !backend.busy; onActivated: backend.setActiveVariant(currentText) }
+            }
         }
     }
     footer: ToolBar {
@@ -102,38 +163,73 @@ ApplicationWindow {
             BusyIndicator { running: backend.busy; visible: running; Layout.preferredHeight: 26; Layout.preferredWidth: 26 }
         }
     }
-    RowLayout {
-        anchors.fill: parent; anchors.margins: 18; spacing: 18
+    SplitView {
+        id: workspaceSplit; objectName: "workspaceSplit"
+        anchors.fill: parent; anchors.margins: 18; orientation: Qt.Horizontal
         enabled: !backend.busy
-        Rectangle {
-            Layout.preferredWidth: 265; Layout.fillHeight: true; radius: 5; color: window.surfaceColor; border.color: window.borderColor
-            ColumnLayout {
-                anchors.fill: parent; anchors.margins: 12
-                Label { text: "Работы учеников"; font.bold: true; font.pixelSize: 18; color: window.textColor }
-                Input { id: search; placeholderText: "Имя или страница"; Layout.fillWidth: true }
-                ListView {
-                    id: pages; objectName: "pagesList"
-                    Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 5
-                    model: backend.state.pages || []
-                    ScrollBar.vertical: ScrollBar {}
-                    delegate: ItemDelegate {
-                        required property var modelData
-                        width: ListView.view.width; height: visible ? 65 : 0
-                        visible: (modelData.name + " " + modelData.number).toLowerCase().indexOf(search.text.toLowerCase()) >= 0
-                        enabled: !backend.busy
-                        background: Rectangle { radius: 4; color: modelData.number === backend.state.pageNumber ? window.selectionColor : "transparent" }
-                        contentItem: Column {
-                            spacing: 5
-                            Label { text: modelData.name; width: parent.width; elide: Text.ElideRight; color: window.textColor }
-                            Label { text: "Страница " + modelData.number + (modelData.prepared ? "" : " · ошибка подготовки"); color: window.mutedColor; font.pixelSize: 12 }
+        handle: PaneHandle {}
+        SplitView {
+            id: sidebarSplit; objectName: "sidebarSplit"
+            SplitView.preferredWidth: 330; SplitView.minimumWidth: 260; SplitView.maximumWidth: 600
+            orientation: Qt.Vertical
+            handle: PaneHandle { vertical: true }
+            Rectangle {
+                objectName: "savedArtifactsPane"
+                SplitView.fillHeight: true; SplitView.minimumHeight: 210
+                radius: 5; color: window.surfaceColor; border.color: window.borderColor
+                ColumnLayout {
+                    anchors.fill: parent; anchors.margins: 10; spacing: 8
+                    Label { text: "Мои проверки"; font.bold: true; font.pixelSize: 18; color: window.textColor }
+                    RowLayout {
+                        ActionButton { text: "Обновить"; padding: 8; onClicked: backend.refreshLibrary() }
+                        ActionButton { text: "Открыть папку"; padding: 8; onClicked: backend.openStorageFolder() }
+                    }
+                    Label { text: backend.state.storageError || ""; visible: text.length > 0; color: window.warningTextColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    TabBar {
+                        id: libraryTabs; objectName: "libraryTabs"; Layout.fillWidth: true
+                        NavTab { text: "Результаты"; padding: 8 }
+                        NavTab { text: "Варианты ключей"; padding: 8 }
+                    }
+                    StackLayout {
+                        Layout.fillWidth: true; Layout.fillHeight: true; currentIndex: libraryTabs.currentIndex
+                        LibraryList { objectName: "savedResultsList"; model: backend.savedResultsModel; artifactKind: "result" }
+                        LibraryList { objectName: "keysList"; model: backend.libraryModel; artifactKind: "key" }
+                    }
+                }
+            }
+            Rectangle {
+                objectName: "studentPagesPane"
+                SplitView.preferredHeight: 270; SplitView.minimumHeight: 155
+                radius: 5; color: window.surfaceColor; border.color: window.borderColor
+                ColumnLayout {
+                    anchors.fill: parent; anchors.margins: 10; spacing: 8
+                    ActionButton { text: backend.state.viewingResult ? "Вернуться к текущей работе" : "Новое сканирование"; padding: 8; Layout.fillWidth: true; onClicked: backend.state.viewingResult ? backend.resumeWorkspace() : backend.choosePdf() }
+                    Label { text: "Работы учеников"; font.bold: true; font.pixelSize: 18; color: window.textColor }
+                    Input { id: search; placeholderText: "Имя или страница"; padding: 8; Layout.fillWidth: true }
+                    ListView {
+                        id: pages; objectName: "pagesList"
+                        Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 5
+                        model: backend.state.pages || []
+                        ScrollBar.vertical: ScrollBar {}
+                        delegate: ItemDelegate {
+                            required property var modelData
+                            width: ListView.view.width; height: visible ? 65 : 0
+                            visible: (modelData.name + " " + modelData.number).toLowerCase().indexOf(search.text.toLowerCase()) >= 0
+                            enabled: !backend.busy
+                            background: Rectangle { radius: 4; color: modelData.number === backend.state.pageNumber ? window.selectionColor : "transparent" }
+                            contentItem: Column {
+                                spacing: 5
+                                Label { text: modelData.name; width: parent.width; elide: Text.ElideRight; color: window.textColor }
+                                Label { text: "Страница " + modelData.number + (modelData.prepared ? "" : " · ошибка подготовки"); color: window.mutedColor; font.pixelSize: 12 }
+                            }
+                            onClicked: backend.selectPage(modelData.number)
                         }
-                        onClicked: backend.selectPage(modelData.number)
                     }
                 }
             }
         }
         ColumnLayout {
-            Layout.fillWidth: true; Layout.fillHeight: true
+            SplitView.fillWidth: true; SplitView.minimumWidth: 660
             Rectangle {
                 Layout.fillWidth: true; implicitHeight: banner.implicitHeight + 24; radius: 4; color: window.selectionColor
                 Label { id: banner; anchors.fill: parent; anchors.margins: 12; wrapMode: Text.WordWrap; color: window.accentTextColor; text: backend.state.demo ? "ДЕМО: случайные ключи. Баллы не являются результатом ОГЭ." : backend.state.pageError || "Ответы проверяются автоматически. Сомнительные поля выделены цветом." }
@@ -177,10 +273,19 @@ ApplicationWindow {
                         Image { objectName: "fieldImage"; anchors.fill: parent; anchors.margins: 8; source: backend.state.image || ""; fillMode: Image.PreserveAspectFit }
                     }
                     RowLayout {
-                        Input { objectName: "answerEditor"; Layout.fillWidth: true; text: backend.state.selected.value || ""; enabled: !!backend.state.selected.id && !backend.busy; font.pixelSize: 20; onTextEdited: backend.editField(text); onAccepted: backend.nextField() }
+                        Input { objectName: "answerEditor"; Layout.fillWidth: true; text: backend.state.selected.value || ""; enabled: !!backend.state.selected.id && !backend.busy; font.pixelSize: 20; validator: RegularExpressionValidator { regularExpression: backend.state.selected.isName ? /[А-Яа-яЁё\s\-‑]*/ : /[\s\S]*/ } onTextEdited: backend.editField(text); onAccepted: backend.nextField() }
+                        ActionButton { text: "Подтвердить OCR"; visible: !!backend.state.selected.requiresReview; enabled: !backend.busy; onClicked: backend.confirmTranscription() }
+                        ActionButton { text: "Отклонить"; visible: !!backend.state.selected.requiresReview; enabled: !backend.busy; onClicked: backend.rejectTranscription() }
                         ActionButton { text: "Следующее →"; enabled: !backend.busy; onClicked: backend.nextField() }
                         ActionButton { text: "Скан"; onClicked: backend.showImage("original") }
                     }
+                    RowLayout {
+                        visible: backend.state.selected.canSetType || false
+                        Label { text: "Содержимое ячейки"; color: window.textColor }
+                        ComboBox { objectName: "answerTypeSelector"; model: backend.answerTypes; textRole: "name"; valueRole: "id"; currentIndex: indexOfValue(backend.state.selected.answerType || "mixed"); Layout.fillWidth: true; onActivated: backend.setAnswerType(currentValue) }
+                    }
+                    Label { visible: backend.state.selected.isName || false; text: "ФИО: кириллица. Допускается дефис в составных именах и фамилиях."; color: window.mutedColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Label { visible: backend.state.selected.canSetType || false; text: (backend.state.selected.typeHint || "") + " Настройка действует на это задание во всём выбранном варианте."; color: window.mutedColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     ActionButton { text: "Уточнить OCR по форматам ключа"; enabled: backend.state.hasProject && !backend.busy; onClicked: backend.recheckOCR() }
                     Label { text: backend.state.selected.warning || "Правки применяются сразу. Enter — следующее поле."; color: window.mutedColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                 }
@@ -201,19 +306,38 @@ ApplicationWindow {
                     ActionButton { text: "Применить замены"; primary: true; enabled: !backend.busy; onClicked: backend.applyReplacements(draft.text) }
                     Label { text: backend.state.replacementWarnings || ""; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: window.warningTextColor }
                 }
-                ListView {
-                    objectName: "resultsList"; clip: true; spacing: 6
-                    model: backend.state.results || []
-                    ScrollBar.vertical: ScrollBar {}
-                    delegate: Rectangle {
-                        required property var modelData
-                        width: ListView.view.width; height: 80; radius: 4; color: window.surfaceColor
-                        RowLayout {
-                            anchors.fill: parent; anchors.margins: 12
-                            Label { text: modelData.page; Layout.preferredWidth: 35 }
-                            ColumnLayout { Layout.fillWidth: true; Label { text: modelData.name; font.bold: true } Label { text: modelData.status; color: window.mutedColor; Layout.fillWidth: true; elide: Text.ElideRight } }
-                            Label { text: modelData.total; font.pixelSize: 24; color: window.accentColor }
-                            Label { text: "Оценка: " + modelData.grade; color: window.textColor }
+                ColumnLayout {
+                    objectName: "resultsList"
+                    Label { text: "Результаты проверки · баллы за задания"; font.bold: true; color: window.textColor }
+                    Label { text: "Нажмите строку ученика для выбора работы. Прочерк — результат не определён."; color: window.mutedColor; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    HorizontalHeaderView {
+                        id: resultsHeader
+                        Layout.fillWidth: true; syncView: resultsTable; clip: true
+                        delegate: Rectangle {
+                            required property string display
+                            implicitHeight: 44
+                            color: window.selectionColor; border.color: window.borderColor
+                            Label { anchors.fill: parent; anchors.margins: 6; text: parent.display; color: window.accentTextColor; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap }
+                        }
+                    }
+                    TableView {
+                        id: resultsTable; objectName: "resultsTable"
+                        Layout.fillWidth: true; Layout.fillHeight: true
+                        model: backend.resultsModel; clip: true
+                        columnSpacing: 1; rowSpacing: 1
+                        columnWidthProvider: function(column) { return column === 0 ? 260 : column >= columns - 2 ? 115 : 65 }
+                        ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AlwaysOn }
+                        ScrollBar.vertical: ScrollBar {}
+                        delegate: Rectangle {
+                            required property string display
+                            required property string toolTip
+                            required property int pageNumber
+                            required property int row
+                            required property int column
+                            implicitHeight: 42
+                            color: pageNumber > 0 && pageNumber === backend.state.pageNumber ? window.selectionColor : pageNumber === 0 ? window.inputColor : row % 2 ? window.backgroundColor : window.surfaceColor
+                            Label { anchors.fill: parent; anchors.margins: 8; text: parent.display; elide: Text.ElideRight; color: window.textColor; font.bold: parent.pageNumber === 0; verticalAlignment: Text.AlignVCenter; horizontalAlignment: parent.column === 0 ? Text.AlignLeft : Text.AlignHCenter }
+                            MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: if (parent.pageNumber > 0) backend.selectPage(parent.pageNumber); ToolTip.visible: containsMouse; ToolTip.text: parent.toolTip }
                         }
                     }
                 }
@@ -242,8 +366,12 @@ ApplicationWindow {
         onAccepted: backend.startPdf(path, pdfPages.text)
     }
     Dialog {
-        id: keyDialog; title: "Редактор ключей"; anchors.centerIn: parent; modal: true; width: Math.min(1050, window.width - 60); height: Math.min(800, window.height - 80)
+        id: keyDialog; objectName: "keyEditorDialog"; title: "Редактор ключей"; anchors.centerIn: parent; modal: true; width: Math.min(1050, window.width - 60); height: Math.min(800, window.height - 80)
         contentItem: ColumnLayout {
+            RowLayout {
+                Label { text: "Название ключа" }
+                Input { objectName: "keyNameEditor"; text: backend.keyName; placeholderText: "Например: Пробник по математике"; maximumLength: 120; Layout.fillWidth: true; onTextEdited: backend.setKeyName(text) }
+            }
             RowLayout {
                 Label { text: "Предмет" }
                 ComboBox { model: backend.subjects; textRole: "name"; valueRole: "id"; currentIndex: indexOfValue(backend.keySubject); onActivated: backend.selectKeySubject(currentValue); Layout.fillWidth: true }
@@ -257,24 +385,32 @@ ApplicationWindow {
                 ActionButton { text: "+ Вариант"; onClicked: backend.addVariant(newVariant.text) }
                 ActionButton { text: "Удалить вариант"; enabled: backend.keyVariants.length > 1; onClicked: backend.removeVariant(backend.keyVariant) }
                 ActionButton { text: "Шаблон"; onClicked: backend.saveTemplate("keys") }
+                ActionButton { text: "Вернуть типы по предмету"; onClicked: backend.resetKeyFormats() }
             }
             Label { text: "Проверяемый максимум: " + backend.keySummary.maximum + " / полный ОГЭ: " + backend.keySummary.fullMaximum + ". Оценки: " + backend.keySummary.scale; color: window.accentTextColor }
             Label { text: backend.keySummary.note; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: window.mutedColor }
-            Label { text: "Предмет задаёт задания, баллы и форматы. Ответы с совпадающими номерами сохраняются. Длина: 0 — без ограничения."; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: window.mutedColor }
-            Label { text: "Задание · Ответ (альтернативы: |) · Баллы · Формат · Длина" }
+            Label { text: "Типы ячеек уже выбраны автоматически по предмету и заданиям ОГЭ. Менять их не требуется. Длина: 0 — без ограничения."; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: window.mutedColor }
+            Label { text: "Задание · Ответ (альтернативы: |) · Баллы · Содержимое ячейки · Длина" }
             ListView {
+                id: keyRowsList
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true; model: backend.keyVisibleRows; spacing: 5
                 ScrollBar.vertical: ScrollBar {}
-                delegate: RowLayout {
+                delegate: ColumnLayout {
+                    id: keyRow
                     required property var modelData
                     required property int index
+                    property string formatIssue: backend.keyAnswerIssue(keyAnswerInput.text, keyTypeInput.currentValue || modelData.type, keyMinLength.value, keyMaxLength.value)
                     width: ListView.view.width
-                    Label { text: modelData.number; Layout.preferredWidth: 45 }
-                    Input { text: modelData.answer; Layout.fillWidth: true; onTextEdited: backend.editKeyCell(modelData.rowIndex, "answer", text) }
-                    Input { text: modelData.points; Layout.preferredWidth: 55; onTextEdited: backend.editKeyCell(modelData.rowIndex, "points", text); onEditingFinished: backend.refreshKeys() }
-                    ComboBox { model: backend.answerTypes; textRole: "name"; valueRole: "id"; currentIndex: indexOfValue(modelData.type); Layout.preferredWidth: 190; onActivated: backend.editKeyCell(modelData.rowIndex, "type", currentValue) }
-                    SpinBox { from: 0; to: 256; value: modelData.minLength; Layout.preferredWidth: 95; onValueModified: backend.editKeyCell(modelData.rowIndex, "minLength", value.toString()) }
-                    SpinBox { from: 0; to: 256; value: modelData.maxLength; Layout.preferredWidth: 95; onValueModified: backend.editKeyCell(modelData.rowIndex, "maxLength", value.toString()) }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label { text: modelData.number; Layout.preferredWidth: 45; color: parent.parent.formatIssue ? window.errorColor : window.textColor }
+                        Input { id: keyAnswerInput; objectName: "keyAnswer_" + modelData.rowIndex; text: modelData.answer; invalid: parent.parent.formatIssue.length > 0; Layout.fillWidth: true; onTextEdited: backend.editKeyCell(modelData.rowIndex, "answer", text) }
+                        Input { text: modelData.points; Layout.preferredWidth: 55; onTextEdited: backend.editKeyCell(modelData.rowIndex, "points", text); onEditingFinished: backend.refreshKeys() }
+                        ComboBox { id: keyTypeInput; model: backend.answerTypes; textRole: "name"; valueRole: "id"; currentIndex: { var options = backend.answerTypes; for (var i = 0; i < options.length; ++i) if (options[i].id === keyRow.modelData.type) return i; return 0 } Layout.preferredWidth: 220; onActivated: backend.editKeyCell(keyRow.modelData.rowIndex, "type", currentValue); ToolTip.visible: hovered; ToolTip.text: currentIndex >= 0 ? model[currentIndex].example : "Выберите допустимое содержимое ячейки" }
+                        SpinBox { id: keyMinLength; from: 0; to: 256; value: modelData.minLength; Layout.preferredWidth: 95; onValueModified: backend.editKeyCell(modelData.rowIndex, "minLength", value.toString()) }
+                        SpinBox { id: keyMaxLength; from: 0; to: 256; value: modelData.maxLength; Layout.preferredWidth: 95; onValueModified: backend.editKeyCell(modelData.rowIndex, "maxLength", value.toString()) }
+                    }
+                    Label { objectName: "keyFormatIssue_" + modelData.rowIndex; text: parent.formatIssue; visible: text.length > 0; color: window.errorColor; wrapMode: Text.WordWrap; Layout.fillWidth: true; Layout.leftMargin: 50 }
                 }
             }
             RowLayout {
@@ -311,6 +447,8 @@ ApplicationWindow {
         target: backend
         function onError(message) { errorDialog.message = message; errorDialog.open() }
         function onPdfChosen(path) { pdfDialog.path = path; pdfPages.text = ""; pdfDialog.open() }
+        function onResultOpened() { tabs.currentIndex = 2 }
+        function onKeyInvalid(row) { Qt.callLater(function() { keyRowsList.positionViewAtIndex(row, ListView.Center) }) }
     }
     Shortcut { sequence: "Ctrl+O"; onActivated: backend.openProject() }
     Shortcut { sequence: "Ctrl+S"; onActivated: backend.saveProject() }

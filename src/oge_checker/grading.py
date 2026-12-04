@@ -85,6 +85,12 @@ def grade_page(page, key):
     for number, task in sorted(tasks.items(), key=lambda item: int(item[0])):
         value, source, issues = effective_answer(page, number)
         confirmed = isinstance(value, str)
+        if confirmed and source in ('Основное поле OCR', 'Блок замены OCR'):
+            from .answer_formats import field_format, format_error
+            issue = format_error(value, field_format(f'answer_{int(number):02}', key, variant))
+            if issue:
+                confirmed = False
+                issues.append(f'OCR не принят: {issue}')
         alerts.extend(f'Задание {number}: {issue}' for issue in issues)
         points = None
         status = 'Ошибка обработки'

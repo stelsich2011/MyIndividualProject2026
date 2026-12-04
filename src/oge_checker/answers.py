@@ -3,10 +3,18 @@
 def field_value(field):
     if field is None:
         return None
+    if field.get('status') == 'needs_review' and not field.get('reviewed'):
+        return None
     value = field.get('corrected_text')
     if isinstance(value, str):
         return value
-    return None if field.get('status') == 'ocr_error' else field.get('candidate')
+    if field.get('transcription_requires_review'):
+        return None
+    if field.get('status') in ('ocr_error', 'format_error'):
+        return None
+    from .answer_formats import format_error
+    value = field.get('candidate')
+    return None if isinstance(value, str) and format_error(value, field.get('format_spec')) else value
 
 
 def warnings(field, threshold=.90):
@@ -15,6 +23,8 @@ def warnings(field, threshold=.90):
     result = list(field.get('warnings', []))
     if field.get('status') == 'ocr_error':
         result.append('Ошибка OCR')
+    elif field.get('status') == 'format_error':
+        result.append('OCR не принят: неверный формат ответа. Требуется повторное чтение или исправление.')
     elif field.get('candidate'):
         score = field.get('confidence')
         if score is None or score < threshold:
@@ -34,5 +44,6 @@ def effective_answer(page, number):
     automatic = page.get('automatic_replacements', {})
     if str(number) in automatic:
         item = automatic[str(number)]
-        return item['text'], 'Блок замены OCR', warnings({'candidate': item['text'], **item})
+        candidate = {'candidate': item['text'], **item}
+        return field_value(candidate), 'Блок замены OCR', warnings(candidate)
     return field_value(field), 'Основное поле OCR', warnings(field) if field else ['Поле отсутствует']

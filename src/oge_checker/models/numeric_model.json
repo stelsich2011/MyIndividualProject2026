@@ -1,33 +1,39 @@
 {
-  "model_id": "oge_digits_hog_svm_v1",
-  "features": "OpenCV HOG32 + relative height/top; deskew; 326 dimensions",
+  "model_id": "oge_digits_hog_svm_v2",
+  "features": "oge_checker.digits.features:HOG32+geometry",
   "svm": {
     "C": 12,
-    "gamma": 0.5,
-    "domain_weight": 1
+    "gamma": 0.5
   },
-  "policy": {
-    "min_neighbor_agreement": 0.4,
-    "max_squared_distance": 3.0,
-    "combination": "supported edit alignment; preserve units; protect visible decimal punctuation"
+  "training_characters": 3079,
+  "training_classes": {
+    ",": 124,
+    "-": 39,
+    "0": 340,
+    "1": 457,
+    "2": 408,
+    "3": 314,
+    "4": 287,
+    "5": 235,
+    "6": 248,
+    "7": 235,
+    "8": 208,
+    "9": 184
   },
   "training_pages": [
     1,
     2,
     3,
-    4,
     5,
     6,
     7,
     8,
     9,
     10,
-    11,
     12,
     13,
     14,
     15,
-    16,
     17,
     18,
     19,
@@ -35,10 +41,28 @@
     21,
     22,
     23,
+    36,
     44,
-    88
+    60,
+    63,
+    64,
+    65,
+    67,
+    68,
+    69,
+    72,
+    73,
+    75,
+    78,
+    79,
+    81,
+    82,
+    85,
+    86
   ],
   "heldout_pages": [
+    4,
+    16,
     24,
     25,
     26,
@@ -52,28 +76,92 @@
     34,
     35,
     37,
+    38,
     39,
     40,
     41,
     42,
     43,
     45,
-    46
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    61,
+    66,
+    77,
+    80,
+    83,
+    84,
+    87,
+    88
   ],
-  "training_characters": 997,
-  "mnist_characters": 6000,
+  "dataset_sha256": "f6f26dfe1a88e8902e1ead5143c22fcd9f24ae61637de417b1587638ecd09b8d",
   "random_seed": 42,
-  "cross_validation": "5 folds, entire pages excluded from training",
-  "cross_validation_baseline": 405,
-  "cross_validation_combined": 434,
-  "cross_validation_fields": 468,
-  "dataset_source": "https://github.com/cvdfoundation/mnist",
-  "dataset_sha256": {
-    "train-images-idx3-ubyte.gz": "440fcabf73cc546fa21475e81ea370265605f56be210a4024d2ca8f203523609",
-    "train-labels-idx1-ubyte.gz": "3552534a0a558bbed6aed32b30c495cca23d567ec52cac8be1a0730e8010255c"
+  "split": "Grouped by writer and exact duplicate; legacy heldout pages protected; visually annotated labels not independently teacher-verified",
+  "policy": {
+    "min_neighbor_agreement": 0.4,
+    "max_squared_distance": 3.0,
+    "combination": "supported edit alignment; preserve units; protect visible decimal punctuation"
+  },
+  "evaluation": {
+    "method": "Full recognize() pipeline on prepared verified independent numeric fields, including segmentation and blank fields; uniform decimal format, constant dummy key, no expected text passed to OCR; not fresh PDF alignment or grading accuracy",
+    "baseline": {
+      "validation_nonempty": {
+        "total": 72,
+        "correct": 60,
+        "accuracy": 0.8333333333333334
+      },
+      "validation_blank": {
+        "total": 46,
+        "correct": 46,
+        "accuracy": 1.0
+      },
+      "test_nonempty": {
+        "total": 580,
+        "correct": 537,
+        "accuracy": 0.9258620689655173
+      },
+      "test_blank": {
+        "total": 59,
+        "correct": 59,
+        "accuracy": 1.0
+      }
+    },
+    "candidate": {
+      "validation_nonempty": {
+        "total": 72,
+        "correct": 62,
+        "accuracy": 0.8611111111111112
+      },
+      "validation_blank": {
+        "total": 46,
+        "correct": 46,
+        "accuracy": 1.0
+      },
+      "test_nonempty": {
+        "total": 580,
+        "correct": 548,
+        "accuracy": 0.9448275862068966
+      },
+      "test_blank": {
+        "total": 59,
+        "correct": 59,
+        "accuracy": 1.0
+      }
+    }
   },
   "files": {
-    "digits_svm.xml": "61751058373f48c2f72c3c04e8f583aa7a5dc920ae6c5293abeabe1d3647b2db",
-    "digits_neighbors.npz": "7dbfbcf4991862d48ad22f4bbd9360b03479a1053833f5d5521002eb6141f39b"
+    "digits_svm.xml": "e426f76703114de183e4064851c333dbd21a98b13bfaf07b305c348efd1f8f2c",
+    "digits_neighbors.npz": "83b39a0667c865c522ed4f30417134ce6dc2c79cdcc0875d9445ce41ab346df1"
   }
 }

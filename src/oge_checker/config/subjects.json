@@ -72,9 +72,9 @@
         "7": {
           "points": 1,
           "format": {
-            "type": "decimal",
+            "type": "digits",
             "min_length": 0,
-            "max_length": 0
+            "max_length": 1
           },
           "scoring": "exact"
         },
@@ -108,7 +108,7 @@
         "11": {
           "points": 1,
           "format": {
-            "type": "decimal",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -126,9 +126,9 @@
         "13": {
           "points": 1,
           "format": {
-            "type": "decimal",
+            "type": "digits",
             "min_length": 0,
-            "max_length": 0
+            "max_length": 1
           },
           "scoring": "exact"
         },
@@ -180,7 +180,7 @@
         "19": {
           "points": 1,
           "format": {
-            "type": "decimal",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -196,7 +196,13 @@
         23,
         24,
         25
-      ]
+      ],
+      "previous_format_types": {
+        "7": "decimal",
+        "11": "decimal",
+        "13": "decimal",
+        "19": "decimal"
+      }
     },
     "russian": {
       "name": "Русский язык",
@@ -270,7 +276,8 @@
           "format": {
             "type": "cyrillic",
             "min_length": 0,
-            "max_length": 0
+            "max_length": 0,
+            "allow_hyphen": true
           },
           "scoring": "exact"
         },
@@ -279,7 +286,8 @@
           "format": {
             "type": "cyrillic",
             "min_length": 0,
-            "max_length": 0
+            "max_length": 0,
+            "allow_hyphen": true
           },
           "scoring": "exact"
         },
@@ -306,7 +314,8 @@
           "format": {
             "type": "cyrillic",
             "min_length": 0,
-            "max_length": 0
+            "max_length": 0,
+            "allow_hyphen": true
           },
           "scoring": "exact"
         }
@@ -347,9 +356,9 @@
         "3": {
           "points": 1,
           "format": {
-            "type": "decimal",
+            "type": "digits",
             "min_length": 0,
-            "max_length": 0
+            "max_length": 1
           },
           "scoring": "exact"
         },
@@ -365,9 +374,9 @@
         "5": {
           "points": 1,
           "format": {
-            "type": "decimal",
+            "type": "digits",
             "min_length": 0,
-            "max_length": 0
+            "max_length": 1
           },
           "scoring": "exact"
         },
@@ -455,9 +464,9 @@
         "15": {
           "points": 1,
           "format": {
-            "type": "decimal",
+            "type": "digits",
             "min_length": 0,
-            "max_length": 0
+            "max_length": 1
           },
           "scoring": "exact"
         },
@@ -470,6 +479,11 @@
           },
           "scoring": "set"
         }
+      },
+      "previous_format_types": {
+        "3": "decimal",
+        "5": "decimal",
+        "15": "decimal"
       }
     },
     "chemistry": {
@@ -674,7 +688,7 @@
         "1": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -683,7 +697,7 @@
         "2": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "letters",
             "min_length": 0,
             "max_length": 0
           },
@@ -692,7 +706,7 @@
         "3": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -701,7 +715,7 @@
         "4": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -710,7 +724,7 @@
         "5": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -719,7 +733,7 @@
         "6": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -728,7 +742,7 @@
         "7": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "letters_or_digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -737,7 +751,7 @@
         "8": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -746,7 +760,7 @@
         "9": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -755,7 +769,7 @@
         "10": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
@@ -764,22 +778,28 @@
         "11": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "letters_or_digits",
             "min_length": 0,
-            "max_length": 0
+            "max_length": 0,
+            "allow_hyphen": true
           },
           "scoring": "exact"
         },
         "12": {
           "points": 1,
           "format": {
-            "type": "mixed",
+            "type": "digits",
             "min_length": 0,
             "max_length": 0
           },
           "scoring": "exact"
         }
+      },
+      "previous_format_types": {
+        "7": "digits",
+        "11": "mixed"
       }
     }
-  }
+  },
+  "format_revision": 2
 }

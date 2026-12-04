@@ -74,7 +74,7 @@ class RecognitionTests(unittest.TestCase):
             self.assertEqual(manifest.read_bytes(), original)
             self.assertFalse(field['reviewed'])
             self.assertIsNone(field['corrected_text'])
-            self.assertEqual(field['status'], 'recognized')
+            self.assertEqual(field['status'], 'format_error')
             self.assertEqual(data['run_status'], 'complete')
             self.assertIn('\\u003c/script>', (output / 'review.html').read_text(encoding='utf-8'))
             self.assertTrue((output / field['original']).is_file())

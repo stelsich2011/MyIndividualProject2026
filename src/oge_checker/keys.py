@@ -9,6 +9,12 @@ from .grading import validate_key
 HEADERS = ('Вариант', 'Задание', 'Ответ', 'Баллы')
 
 
+def key_label(key, variant=None):
+    name = str(key.get('base_title') or key.get('title') or 'Ключи ответов').strip() or 'Ключи ответов'
+    variant = variant or key.get('default_variant')
+    return f'{name} — вариант {variant}' if variant else name
+
+
 def read_table(path):
     path = Path(path)
     if path.suffix.lower() == '.xlsx':

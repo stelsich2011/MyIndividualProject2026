@@ -13,6 +13,7 @@ from .corrections import apply_corrections
 from .decimal_mark import restore_decimal
 from .geometry import restore_strokes
 from .image_io import read_image, write_image
+from .answer_formats import format_error as format_issue
 
 
 def normalize(text):
@@ -42,7 +43,7 @@ def preprocess(image):
 
 
 class LocalOCR:
-    def __init__(self, profile=None, numeric=None):
+    def __init__(self, profile=None, numeric=None, model_path=None):
         try:
             import rapidocr
             from rapidocr import RapidOCR, LangRec, OCRVersion, ModelType
@@ -52,6 +53,8 @@ class LocalOCR:
         model_root = Path(os.environ.get('OGE_MODEL_DIR') or cache_base / 'OGEChecker' / 'models')
         configuration = json.loads(Path(__file__).with_name('ocr_profile.json').read_text(encoding='utf-8'))
         self.profile = profile or configuration['profile']
+        self.recover_for_review = configuration.get('transcription_recovery', True)
+        self.adaptive_review = configuration.get('adaptive_transcription', False)
         filename = 'cyrillic_PP-OCRv5_rec_mobile.onnx' if self.profile == 'v5' else 'PP-OCRv6_rec_small.onnx'
         parameters = {
             'Rec.lang_type': LangRec.CYRILLIC,
@@ -67,10 +70,25 @@ class LocalOCR:
             bundled = Path(rapidocr.__file__).parent / 'models' / filename
         if not bundled.is_file() and (model_root / filename).is_file():
             bundled = model_root / filename
+        override = model_path or os.environ.get('OGE_RECOGNIZER_PATH')
+        self.experimental_model = bool(override)
+        if override:
+            bundled = Path(override).resolve()
+            if not bundled.is_file():
+                raise ValueError(f'Файл экспериментальной модели не найден: {bundled}')
         if bundled.is_file():
             parameters['Rec.model_path'] = str(bundled)
         self.model_path = str(bundled) if bundled.is_file() else None
         self.engine = RapidOCR(params=parameters)
+        if override:
+            recognizer = self.engine._load_rec_model()
+            session = recognizer.session.session
+            dictionary = session.get_modelmeta().custom_metadata_map.get('character')
+            if dictionary is None or dictionary.splitlines() != recognizer.postprocess_op.character[1:-1]:
+                raise ValueError('Словарь экспериментальной модели не согласован с декодером')
+            shape = session.get_inputs()[0].shape
+            if len(shape) != 4 or shape[1:3] != [3, 48]:
+                raise ValueError('Ожидается вход OCR N × 3 × 48 × width')
         self.numeric = None
         if self.profile=='v5' and (configuration.get('numeric',False) if numeric is None else numeric):
             from .digits import NumericOCR
@@ -82,15 +100,76 @@ class LocalOCR:
         scores = result.scores or ()
         return ' '.join(texts), min(map(float, scores)) if scores else None
 
+    def read_formatted(self, image, spec):
+        from .constrained_ocr import AlphabetDecoder, alphabet
+        from .answer_formats import format_error
+        if alphabet(spec) is None:
+            return self.read(image)
+        recognizer = self.engine._load_rec_model()
+        original = recognizer.postprocess_op
+        recognizer.postprocess_op = AlphabetDecoder(original, spec)
+        try:
+            text, confidence = self.read(image)
+        finally:
+            recognizer.postprocess_op = original
+        return (text, confidence) if confidence is not None and confidence >= .60 and not format_error(text, spec) else ('', None)
 
-def recognize_replacements(image, engine, row_bounds=None):
+
+def recognize_replacements(image, engine, row_bounds=None, answer_key=None, variant=None):
     pass
     from .replacements import recognize_block
-    return recognize_block(image, engine, preprocess, normalize, row_bounds=row_bounds)
+    from .answer_formats import field_format
+    return recognize_block(image, engine, preprocess, normalize, row_bounds=row_bounds,
+                           formats=lambda n: field_format(f'answer_{n:02}', answer_key, variant))
 
 
 def relative(path, root):
     return Path(os.path.relpath(path, root)).as_posix()
+
+
+def recover_transcription(field, cleaned, empty, engine):
+    """Keep a rejected reading visible for review without changing the scored candidate."""
+    review_warning = 'Свободное чтение требует ручного подтверждения по скану'
+    field['warnings'] = [warning for warning in field.get('warnings', []) if warning != review_warning]
+    for key in ('transcription', 'transcription_confidence', 'transcription_requires_review', 'transcription_alternatives'):
+        field.pop(key, None)
+    adaptive = getattr(engine, 'adaptive_review', False) is True and field.get('name', '').startswith('answer_')
+    if empty or not getattr(engine, 'recover_for_review', True):
+        return
+    if field['candidate'] and not (adaptive and field['warnings']):
+        return
+    try:
+        text, confidence = engine.read(cleaned)
+    except Exception as exc:
+        field['warnings'].append(f'Свободное чтение недоступно: {exc}')
+        return
+    text = normalize(text)
+    if adaptive:
+        readings = [(text, confidence)]
+        for contrast in (.8, .9):
+            altered = np.clip((cleaned.astype(np.float32) - 128) * contrast + 128, 0, 255).astype(np.uint8)
+            try:
+                alternate, score = engine.read(altered)
+                readings.append((normalize(alternate), score))
+            except Exception as exc:
+                field['warnings'].append(f'Повторное чтение недоступно: {exc}')
+            from collections import Counter
+            votes = Counter(value for value, score in readings if value)
+            if votes and votes.most_common(1)[0][1] >= 2:
+                break
+        field['transcription_alternatives'] = [dict(text=value, confidence=score) for value, score in readings]
+        if votes and votes.most_common(1)[0][1] >= 2:
+            text = votes.most_common(1)[0][0]
+            confidence = None
+        elif field['candidate']:
+            return
+    if text == field['candidate']:
+        return
+    if text:
+        field['transcription'] = text
+        field['transcription_confidence'] = confidence
+        field['transcription_requires_review'] = True
+        field['warnings'].append(review_warning)
 
 
 def write_review(output, data):
@@ -108,7 +187,10 @@ def write_review(output, data):
             rows.append(f'<tr data-id="{field["id"]}"><th>{html.escape(field["label"])}</th>'
                         f'<td><a href="{original}"><img loading="lazy" src="{original}"></a>'
                         f'<details><summary>После удаления точек</summary><img loading="lazy" src="{cleaned}"></details></td>'
-                        f'<td class="ocr"></td><td><input class="value" aria-label="Исправленный текст"></td></tr>')
+                        f'<td class="ocr"></td><td><input class="value" aria-label="Исправленный текст">'
+                        '<label><input type="checkbox" class="review-confirm">Подтверждено по скану</label>'
+                        '<button type="button" class="use-ocr">Использовать OCR</button>'
+                        '<button type="button" class="reject-ocr">Отклонить</button></td></tr>')
         replacement = html.escape(page['replacements'], quote=True)
         sections.append(f'<section><h2>Страница {number}</h2><p><a href="{html.escape(page["original"], quote=True)}">Исходный скан</a></p>'
                         f'<table><thead><tr><th>Поле</th><th>Скан</th><th>Пробное OCR</th><th>Ручная проверка</th></tr></thead>'
@@ -155,7 +237,7 @@ def recognize(prepared, output, engine=None, corrections=None, restore_decimals=
     data = {'schema_version': 1, 'source_id': hashlib.sha256(manifest_bytes).hexdigest(),
             'source_manifest': str(manifest_path), 'engine': f'RapidOCR / {getattr(engine, "profile", "custom")}',
             'postprocessing': ('visible_strokes_v1+decimal_geometry_v2' if restore_decimals else 'none') + ('+cell_classifier_v1' if getattr(engine,'numeric',None) is not None else ''),
-            'numeric_model': 'oge_digits_hog_svm_v1' if getattr(engine,'numeric',None) is not None else None,
+            'numeric_model': getattr(engine.numeric, 'model_id', 'custom_numeric') if getattr(engine,'numeric',None) is not None else None,
             'run_status': 'running', 'pages': []}
     if answer_key:
         from copy import deepcopy
@@ -182,10 +264,13 @@ def recognize(prepared, output, engine=None, corrections=None, restore_decimals=
             if row_bounds == []:
                 result['automatic_replacements'], result['replacement_warnings'], result['replacement_entries'] = {}, ['Не удалось выделить строки блока замен'], []
             else:
-                result['automatic_replacements'], result['replacement_warnings'], result['replacement_entries'] = recognize_replacements(block, engine, row_bounds)
+                result['automatic_replacements'], result['replacement_warnings'], result['replacement_entries'] = recognize_replacements(block, engine, row_bounds, answer_key, variant)
             for name, field in page['fields'].items():
                 if name not in ('surname', 'first_name', 'patronymic', 'class') and not name.startswith('answer_'):
                     continue
+                from .answer_formats import field_format, read_for_format
+                spec = field_format(name, answer_key, variant)
+                read = lambda crop: read_for_format(engine, crop, spec)
                 original = prepared / field['image']
                 image = read_image(original)
                 grid_removed = 0
@@ -201,7 +286,7 @@ def recognize(prepared, output, engine=None, corrections=None, restore_decimals=
                 write_image(cleaned_path, cleaned)
                 ocr_error = None
                 try:
-                    raw, confidence = ('', None) if empty else engine.read(cleaned)
+                    raw, confidence = ('', None) if empty else read(cleaned)
                     if not empty and not normalize(raw):
                         ocr_error = 'Текст на изображении есть, но OCR не вернул символов'
                 except Exception as exc:
@@ -212,11 +297,20 @@ def recognize(prepared, output, engine=None, corrections=None, restore_decimals=
                 numeric_result = None
                 field_warnings = []
                 personal_result = None
+                if not empty and not value and name in ('surname','first_name','patronymic') and field.get('alternate_image'):
+                    from .personal import retry_name_grid
+                    try:
+                        recovered, recovered_confidence = retry_name_grid(read_image(prepared / field['alternate_image']), read, preprocess)
+                        if recovered:
+                            value, confidence, ocr_error = recovered, recovered_confidence, None
+                            adjustments.append(dict(rule='name_grid_consensus_v1', before='', after=recovered))
+                    except Exception as exc:
+                        field_warnings.append(f'Повторное чтение ФИО недоступно: {exc}')
                 if not empty and not ocr_error and name in ('surname','first_name','patronymic','class'):
                     from .personal import name_candidate, read_class, valid_class
                     try:
                         if name == 'class':
-                            improved, readings = read_class(value, cleaned, engine.read)
+                            improved, readings = read_class(value, cleaned, read)
                             personal_result = {'readings': readings}
                             if not valid_class(improved):
                                 field_warnings.append('Не удалось уверенно прочитать номер и букву класса')
@@ -235,7 +329,7 @@ def recognize(prepared, output, engine=None, corrections=None, restore_decimals=
                             value = improved
                     except Exception as exc:
                         field_warnings.append(f'Уточнение ФИО/класса недоступно: {exc}')
-                if restore_decimals and name.startswith('answer_'):
+                if restore_decimals and name.startswith('answer_') and spec.get('type', 'mixed') in ('digits', 'integer', 'decimal', 'mixed'):
                     value, adjustments = restore_strokes(value, cleaned)
                     value, decimal_adjustments = restore_decimal(value, cleaned)
                     adjustments += decimal_adjustments
@@ -244,13 +338,13 @@ def recognize(prepared, output, engine=None, corrections=None, restore_decimals=
                 if not empty and not ocr_error and name.startswith('answer_'):
                     from .text_answers import refine_text
                     try:
-                        improved,text_readings=refine_text(value,cleaned,engine.read)
+                        improved,text_readings=refine_text(value,cleaned,read)
                         if improved!=value:
                             adjustments.append({'rule':'text_consensus_v1','before':value,'after':improved})
                             value=improved
                     except Exception as exc:
                         field_warnings.append(f'Повторное чтение текста недоступно: {exc}')
-                if not empty and getattr(engine,'numeric',None) is not None and name.startswith('answer_'):
+                if not empty and getattr(engine,'numeric',None) is not None and name.startswith('answer_') and spec.get('type', 'mixed') in ('digits', 'integer', 'decimal', 'mixed'):
                     from .digits import combine_numeric
                     try:
                         numeric_result = engine.numeric.read(image)
@@ -263,34 +357,47 @@ def recognize(prepared, output, engine=None, corrections=None, restore_decimals=
                             ocr_error = None
                     except Exception as exc:
                         field_warnings.append(f'Клеточный OCR недоступен для поля: {exc}')
-                spec = tasks.get(str(int(name[7:])), {}).get('format') if name.startswith('answer_') else None
                 if spec and not empty:
                     from .answer_formats import constrained_read, format_error
                     try:
-                        improved = constrained_read(value, cleaned, spec, engine.read, numeric_result)
+                        improved = constrained_read(value, cleaned, spec, read, numeric_result, retry_empty=not value)
                         if improved != value:
                             adjustments.append(dict(rule='answer_format_consensus_v1', before=value, after=improved))
                             value = improved
+                            if value and not format_error(value, spec):
+                                ocr_error = None
                         issue = format_error(value, spec)
                         if issue:
                             field_warnings.append(issue)
                     except Exception as exc:
                         field_warnings.append(f'Проверка формата: {exc}')
+                invalid = format_issue(value, spec)
+                rejected = value if invalid else None
+                if invalid:
+                    value = ''
                 result['fields'].append({
                     'id': f'{number}:{name}', 'name': name,
                     'label': f'Ответ {int(name[7:])}' if name.startswith('answer_') else
                              {'surname': 'Фамилия', 'first_name': 'Имя', 'patronymic': 'Отчество', 'class': 'Класс'}[name],
                     'original': relative(original, output), 'cleaned': relative(cleaned_path, output),
                     'raw_text': raw, 'candidate': value, 'confidence': confidence,
+                    'rejected_candidate': rejected, 'format_policy': 'primary_alphabet_v1',
                     'base_candidate': base_candidate, 'adjustments': adjustments,
                     'sequence_candidate':sequence_candidate,'numeric_result':numeric_result,
                     'personal_result': personal_result,
                     'text_readings': text_readings,
                     'grid_components_removed': grid_removed,
-                    'status': 'ocr_error' if ocr_error else ('empty_candidate' if empty else 'recognized'),
+                    'format_spec': spec,
+                    'status': 'format_error' if invalid else 'ocr_error' if ocr_error else 'empty_candidate' if empty else 'recognized',
                     'warnings': ([f'Ошибка OCR: {ocr_error}'] if ocr_error else []) + field_warnings,
                     'reviewed': False, 'corrected_text': None,
                 })
+                recover_transcription(result['fields'][-1], cleaned, empty, engine)
+                if getattr(engine, 'experimental_model', False) is True and name.startswith('answer_') and not empty:
+                    reviewed_field = result['fields'][-1]
+                    reviewed_field.setdefault('transcription', reviewed_field['candidate'])
+                    reviewed_field['transcription_requires_review'] = True
+                    reviewed_field['warnings'].append('Экспериментальная модель: подтвердите ответ по скану')
         data['pages'].append(result)
         (output / 'recognition.json').write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
         print(f'Пробное OCR страницы {number} завершено', flush=True)
