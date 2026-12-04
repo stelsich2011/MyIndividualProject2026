@@ -4,6 +4,7 @@ import tempfile
 import unittest
 
 from oge_checker.grading import demo_key, grade_data, grade_page, parse_replacements, validate_key
+from oge_checker.keys import load_key
 from oge_checker.session import Session
 
 
@@ -116,3 +117,29 @@ class GradingTests(unittest.TestCase):
             self.assertEqual(page['replacement_draft'], '1=8')
             self.assertEqual((loaded.root / page['original']).resolve(), (assets / 'images/scan.png').resolve())
             self.assertFalse(session.dirty)
+
+
+class RealKeyTests(unittest.TestCase):
+    def test_real_key_loads_and_grades_known_answers(self):
+        path = Path(__file__).resolve().parents[1] / 'keys.json'
+        if not path.is_file():
+            self.skipTest('keys.json отсутствует')
+        key = load_key(path)
+        self.assertFalse(key['demo'])
+        self.assertEqual(key['subject'], 'informatics')
+        variant = key['default_variant']
+        tasks = key['variants'][variant]
+        page = complete_data()['pages'][0]
+        fields = {field['name']: field for field in page['fields']}
+        expected = 0
+        for number, task in tasks.items():
+            fields[f'answer_{int(number):02}']['corrected_text'] = task['accepted'][0]
+            expected += task['points']
+        result = grade_page(page, key)
+        self.assertEqual(result['total'], expected)
+        self.assertEqual(result['maximum'], expected)
+        self.assertEqual(result['status'], 'Проверено автоматически')
+        fields['answer_03']['corrected_text'] = '999'
+        wrong = grade_page(page, key)
+        self.assertEqual(wrong['total'], expected - tasks['3']['points'])
+        self.assertEqual(wrong['tasks'][2]['status'], 'Неверно')
