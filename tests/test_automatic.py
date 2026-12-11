@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -177,10 +178,15 @@ class ReplacementTests(unittest.TestCase):
             def read(self, image):
                 return next(self.values)
         image = np.full((196, 1822, 3), 255, np.uint8)
-        calls = iter([False] * 4 + [True] * 8)
+        crop = np.full((40, 100), 255, np.uint8)
+        calls = iter([False] * 2 + [True] * 4)
         def preprocess(crop):
             return cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), next(calls)
-        changes, warnings, entries = recognize_block(image, Engine(), preprocess, lambda v: v)
+        with patch('oge_checker.replacements.preprocess_number',
+                   side_effect=[(crop, False)] * 2 + [(crop, True)] * 4):
+            changes, warnings, entries = recognize_block(
+                image, Engine(), preprocess, lambda v: v,
+                number_preprocess=lambda img: (crop, False))
         self.assertEqual(changes, {})
         self.assertEqual(len(entries), 2)
         self.assertTrue(any('Конфликт' in w for w in warnings))
@@ -192,9 +198,15 @@ class ReplacementTests(unittest.TestCase):
             def read(self, image):
                 return next(self.values)
         image = np.full((196, 1822, 3), 255, np.uint8)
+        crop = np.full((40, 100), 255, np.uint8)
         for score in (.99, .5):
-            calls = iter([False] * 2 + [True] * 10)
-            changes, warnings, _ = recognize_block(image, Engine(score), lambda crop: (cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), next(calls)), lambda v: v)
+            calls = iter([False] + [True] * 5)
+            with patch('oge_checker.replacements.preprocess_number',
+                       side_effect=[(crop, False)] + [(crop, True)] * 5):
+                changes, warnings, _ = recognize_block(
+                    image, Engine(score),
+                    lambda crop: (cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), next(calls)),
+                    lambda v: v, number_preprocess=lambda img: (crop, False))
             if score > .9:
                 self.assertEqual(changes['12']['text'], '007')
             else:

@@ -105,8 +105,14 @@ class PrimaryOCRTests(unittest.TestCase):
         engine = TypedEngine(['1', 'ТЕКСТ'])
         image = np.full((196, 1800, 3), 255, np.uint8)
         crop = np.full((40, 100), 255, np.uint8)
-        preprocess = Mock(side_effect=[(crop, False)] * 2 + [(crop, True)] * 10)
-        changes, _, _ = recognize_block(image, engine, preprocess, lambda x: x,
-                                         formats=lambda _: dict(type='cyrillic'))
+        # Only the first replacement cell contains ink; the rest are blank.
+        number_preprocess = Mock(side_effect=[(crop, False)] * 6)
+        preprocess = Mock(side_effect=[(crop, False)] + [(crop, True)] * 5)
+        with patch('oge_checker.replacements.preprocess_number',
+                   side_effect=[(crop, False)] + [(crop, True)] * 5):
+            changes, _, _ = recognize_block(
+                image, engine, preprocess, lambda x: x,
+                formats=lambda _: dict(type='cyrillic'),
+                number_preprocess=number_preprocess)
         self.assertEqual(engine.types, ['digits', 'cyrillic'])
         self.assertEqual(changes['1']['text'], 'ТЕКСТ')

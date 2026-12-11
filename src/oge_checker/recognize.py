@@ -116,11 +116,13 @@ class LocalOCR:
 
 
 def recognize_replacements(image, engine, row_bounds=None, answer_key=None, variant=None):
-    pass
     from .replacements import recognize_block
     from .answer_formats import field_format
+    tasks = (answer_key or {}).get('variants', {}).get(variant or (answer_key or {}).get('default_variant'), {})
+    allowed_numbers = [int(number) for number in tasks.keys()] if tasks else None
     return recognize_block(image, engine, preprocess, normalize, row_bounds=row_bounds,
-                           formats=lambda n: field_format(f'answer_{n:02}', answer_key, variant))
+                           formats=lambda n: field_format(f'answer_{n:02}', answer_key, variant),
+                           allowed_numbers=allowed_numbers)
 
 
 def relative(path, root):
