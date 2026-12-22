@@ -1,0 +1,35 @@
+{
+  "profile": "v5",
+  "numeric": true,
+  "transcription_recovery": true,
+  "adaptive_transcription": true,
+  "numeric_model": "oge_digits_hog_svm_v2",
+  "postprocessing": "visible_strokes_v1+decimal_geometry_v2+cell_classifier_v1",
+  "description": "Cyrillic sequence OCR combined with cell classifier; policy selected with page-group cross-validation",
+  "neural_model": "handwriting_ctc_v1",
+  "thresholds": {
+    "default": 0.60,
+    "digits": 0.55,
+    "integer": 0.55,
+    "decimal": 0.55,
+    "cyrillic": 0.50,
+    "latin": 0.50,
+    "letters": 0.50,
+    "cyrillic_digits": 0.50,
+    "latin_digits": 0.50,
+    "letters_or_digits": 0.50,
+    "fio": 0.60,
+    "class": 0.55
+  },
+  "alphabets": {
+    "digits": "0123456789",
+    "integer": "0123456789-−",
+    "decimal": "0123456789-−,.",
+    "cyrillic": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя",
+    "latin": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+    "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя",
+    "cyrillic_digits": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя0123456789",
+    "latin_digits": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+    "letters_or_digits": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя0123456789"
+  }
+}

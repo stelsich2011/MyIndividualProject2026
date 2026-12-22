@@ -1,0 +1,326 @@
+{
+  "schema_version": 1,
+  "demo": false,
+  "title": "Информатика действительный ключ",
+  "variants": {
+    "3": {
+      "1": {
+        "accepted": [
+          "ЛИТЕРАТУРА"
+        ],
+        "points": 1,
+        "format": {
+          "type": "cyrillic",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": true
+        },
+        "scoring": "exact"
+      },
+      "2": {
+        "accepted": [
+          "СОН"
+        ],
+        "points": 1,
+        "format": {
+          "type": "cyrillic",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": true
+        },
+        "scoring": "exact"
+      },
+      "3": {
+        "accepted": [
+          "4"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "4": {
+        "accepted": [
+          "19"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "5": {
+        "accepted": [
+          "9"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "6": {
+        "accepted": [
+          "5"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "7": {
+        "accepted": [
+          "29437356"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "8": {
+        "accepted": [
+          "60"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "9": {
+        "accepted": [
+          "23"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "10": {
+        "accepted": [
+          "275"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "11": {
+        "accepted": [
+          "ЛИЗА"
+        ],
+        "points": 1,
+        "format": {
+          "type": "cyrillic",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": true
+        },
+        "scoring": "exact"
+      },
+      "12": {
+        "accepted": [
+          "5"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      }
+    },
+    "1": {
+      "1": {
+        "accepted": [
+          "ПО"
+        ],
+        "points": 1,
+        "format": {
+          "type": "cyrillic",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": true
+        },
+        "scoring": "exact"
+      },
+      "2": {
+        "accepted": [
+          "5"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": true
+        },
+        "scoring": "exact"
+      },
+      "3": {
+        "accepted": [
+          "7"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "4": {
+        "accepted": [
+          "7"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "5": {
+        "accepted": [
+          "3"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "6": {
+        "accepted": [
+          "3"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "7": {
+        "accepted": [
+          "ГДВБЕА"
+        ],
+        "points": 1,
+        "format": {
+          "type": "cyrillic",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": true
+        },
+        "scoring": "exact"
+      },
+      "8": {
+        "accepted": [
+          "188"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "9": {
+        "accepted": [
+          "14"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "10": {
+        "accepted": [
+          "441"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      },
+      "11": {
+        "accepted": [
+          "ТАТЬЯНА"
+        ],
+        "points": 1,
+        "format": {
+          "type": "cyrillic",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": true
+        },
+        "scoring": "exact"
+      },
+      "12": {
+        "accepted": [
+          "8"
+        ],
+        "points": 1,
+        "format": {
+          "type": "digits",
+          "min_length": 0,
+          "max_length": 0,
+          "manual": false
+        },
+        "scoring": "exact"
+      }
+    }
+  },
+  "base_title": "Информатика действительный ключ",
+  "subject": "informatics",
+  "scale_year": 2026
+}
